@@ -1,0 +1,29 @@
+name: MUSA checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check application modules
+        run: |
+          node --check src/js/main.js
+          node --check src/js/store.js
+          node --check src/js/dom.js
+          node --check src/js/views.js
+          node --check src/js/actions.js
+          node --check src/js/pin.js
+          node --check sw.js
