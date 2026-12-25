@@ -123,3 +123,8 @@ O conteúdo de pesquisa do projeto (textos, análises) é licenciado em **CC BY 
 <div align="center">
 <sub>Projeto <strong>MUSA</strong> · ArteCeb · Inspirado em Nise da Silveira 💜</sub>
 </div>
+
+
+## Privacidade e segurança
+
+Consulte [SECURITY.md](./SECURITY.md). O PIN é uma camada de privacidade da interface, não criptografia do dispositivo. Os registros ficam no armazenamento local do navegador; proteja o perfil do sistema operacional e os arquivos exportados. O Service Worker armazena apenas arquivos estáticos da aplicação.
