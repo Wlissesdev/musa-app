@@ -56,7 +56,9 @@ self.addEventListener("fetch", (event) => {
 
         if (isStaticAsset) {
           const copy = response.clone();
-          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
+          return caches.open(CACHE)
+            .then((cache) => cache.put(request, copy))
+            .then(() => response);
         }
         return response;
       }).catch(() => {
