@@ -1,5 +1,5 @@
-/* MUSA — service worker (shell offline) */
-const CACHE = "musa-v4";
+/* MUSA — offline shell cache. Only static same-origin assets are cached. */
+const CACHE = "musa-v5";
 const ASSETS = [
   "./",
   "index.html",
@@ -18,40 +18,51 @@ const ASSETS = [
   "icons/nise.jpg"
 ];
 
-self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())
+const STATIC_EXTENSIONS = /\.(?:html|css|js|mjs|json|png|jpe?g|webp|svg|woff2?)$/i;
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(ASSETS))
+      .then(() => self.skipWaiting())
   );
 });
 
-self.addEventListener("activate", (e) => {
-  e.waitUntil(
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener("fetch", (e) => {
-  const req = e.request;
-  if (req.method !== "GET") return;
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET" || request.credentials === "include") return;
 
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // não intercepta terceiros
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || url.search || !STATIC_EXTENSIONS.test(url.pathname)) return;
+  if (url.pathname.startsWith("/api/")) return;
 
-  e.respondWith(
-    caches.match(req).then((cached) => {
+  event.respondWith(
+    caches.match(request).then((cached) => {
       if (cached) return cached;
-      return fetch(req)
-        .then((res) => {
-          // Guarda uma cópia de respostas válidas do mesmo domínio
-          if (res && res.ok && res.type === "basic") {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => (req.mode === "navigate" ? caches.match("index.html") : undefined));
+      return fetch(request).then((response) => {
+        const cacheControl = response.headers.get("Cache-Control") || "";
+        const isStaticAsset = response.ok
+          && response.type === "basic"
+          && !response.headers.has("Set-Cookie")
+          && !/no-store|private/i.test(cacheControl);
+
+        if (isStaticAsset) {
+          const copy = response.clone();
+          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
+        }
+        return response;
+      }).catch(() => {
+        if (request.mode === "navigate") return caches.match("index.html");
+        throw new Error("Offline resource unavailable");
+      });
     })
   );
 });
